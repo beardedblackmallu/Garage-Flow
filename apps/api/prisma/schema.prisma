@@ -1,0 +1,233 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  OWNER
+  ADVISOR
+  MECHANIC
+  PLATFORM_ADMIN
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  SUSPENDED
+}
+
+enum GarageStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum JobStatus {
+  CHECKED_IN
+  AWAITING_APPROVAL
+  IN_REPAIR
+  QC
+  READY_FOR_PICKUP
+  DELIVERED
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  NEEDS_CLARIFICATION
+}
+
+enum PaymentStatus {
+  UNPAID
+  PARTIALLY_PAID
+  PAID
+}
+
+enum PhotoStage {
+  CHECKIN
+  REPAIR
+  QC
+}
+
+model Garage {
+  id                   String             @id @default(cuid())
+  garageCode           String             @unique
+  name                 String
+  ownerName            String
+  phone                String
+  email                String
+  address              String
+  serviceBays          Int
+  brandsServiced       String[]
+  averageCarsPerDay    Int
+  logoUrl              String?
+  setupCompleted       Boolean            @default(false)
+  subscriptionStatus   SubscriptionStatus @default(TRIAL)
+  status               GarageStatus       @default(PENDING)
+  trialEndsAt          DateTime
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  users                User[]
+  standardServices     StandardService[]
+  labourTemplates      LabourTemplate[]
+  jobCards             JobCard[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  phone        String   @unique
+  email        String?  @unique
+  passwordHash String
+  role         UserRole
+  garageId     String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  garage       Garage?  @relation(fields: [garageId], references: [id])
+  assignedJobs JobCard[] @relation("MechanicAssignments")
+}
+
+model StandardService {
+  id          String   @id @default(cuid())
+  garageId    String
+  name        String
+  basePrice   Decimal  @db.Decimal(10, 2)
+  createdAt   DateTime @default(now())
+
+  garage      Garage   @relation(fields: [garageId], references: [id], onDelete: Cascade)
+
+  @@index([garageId])
+}
+
+model LabourTemplate {
+  id          String   @id @default(cuid())
+  garageId    String
+  title       String
+  hourlyRate  Decimal  @db.Decimal(10, 2)
+  createdAt   DateTime @default(now())
+
+  garage      Garage   @relation(fields: [garageId], references: [id], onDelete: Cascade)
+
+  @@index([garageId])
+}
+
+model Customer {
+  id          String    @id @default(cuid())
+  name        String
+  phone       String
+  email        String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  vehicles    Vehicle[]
+
+  @@unique([phone])
+}
+
+model Vehicle {
+  id              String    @id @default(cuid())
+  customerId      String
+  numberPlate     String    @unique
+  make            String
+  model           String
+  odometerReading Int
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  customer        Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  jobCards        JobCard[]
+}
+
+model JobCard {
+  id                     String     @id @default(cuid())
+  jobCode                String     @unique
+  garageId               String
+  vehicleId              String
+  assignedMechanicId     String?
+  status                 JobStatus
+  customerIssues         String
+  fuelLevel              String
+  accessoriesChecklist   String[]
+  checkinTime            DateTime
+  deliveryTime           DateTime?
+  trackingToken          String     @unique
+  createdAt              DateTime   @default(now())
+  updatedAt              DateTime   @updatedAt
+
+  garage                 Garage     @relation(fields: [garageId], references: [id], onDelete: Cascade)
+  vehicle                Vehicle    @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  assignedMechanic       User?      @relation("MechanicAssignments", fields: [assignedMechanicId], references: [id])
+  estimate               Estimate?
+  invoice                Invoice?
+  photos                 Photo[]
+  statusLogs             JobStatusLog[]
+
+  @@index([garageId, status])
+}
+
+model Estimate {
+  id                 String         @id @default(cuid())
+  jobId              String         @unique
+  diagnosisNotes     String
+  partsRequired      String[]
+  labourHours        Decimal        @db.Decimal(6, 2)
+  partsTotal         Decimal        @db.Decimal(10, 2)
+  labourTotal        Decimal        @db.Decimal(10, 2)
+  tax                Decimal        @db.Decimal(10, 2)
+  total              Decimal        @db.Decimal(10, 2)
+  approvalStatus     ApprovalStatus @default(PENDING)
+  customerActionAt   DateTime?
+  clarificationNote  String?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  job                JobCard        @relation(fields: [jobId], references: [id], onDelete: Cascade)
+}
+
+model Invoice {
+  id             String        @id @default(cuid())
+  jobId           String       @unique
+  paymentStatus   PaymentStatus @default(UNPAID)
+  paymentMode     String?
+  warrantyNotes   String?
+  invoiceUrl      String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  job             JobCard       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+}
+
+model Photo {
+  id             String      @id @default(cuid())
+  jobId           String
+  imageUrl        String
+  stage           PhotoStage
+  createdAt       DateTime   @default(now())
+
+  job             JobCard     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId, stage])
+}
+
+model JobStatusLog {
+  id             String    @id @default(cuid())
+  jobId          String
+  fromStatus     JobStatus?
+  toStatus       JobStatus
+  changedById    String
+  note           String?
+  createdAt      DateTime  @default(now())
+
+  job            JobCard   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId, createdAt])
+}
