@@ -5,8 +5,9 @@ import { asyncHandler } from "../../lib/async-handler";
 import { AppError } from "../../lib/errors";
 import { generateJobCode, generateTrackingToken } from "../../lib/id";
 import { prisma } from "../../lib/prisma";
+import { sendTrackingLinkWithFallback } from "../messaging/service";
 import { canTransition } from "../../lib/status-machine";
-import { AuthedRequest, requireAuth, requireRoles } from "../../middleware/auth";
+import { AuthedRequest, requireAuth, requireGarageSetup, requireRoles } from "../../middleware/auth";
 
 const checkinSchema = z.object({
   customerName: z.string().min(2),
@@ -30,11 +31,24 @@ const assignMechanicSchema = z.object({
   mechanicId: z.string().min(4),
 });
 
+const timerActionSchema = z.object({
+  action: z.enum(["START", "PAUSE", "COMPLETE"]),
+  note: z.string().optional(),
+});
+
+const qcChecklistSchema = z.object({
+  issueResolved: z.boolean(),
+  testDriveCompleted: z.boolean(),
+  vehicleCleaned: z.boolean(),
+  notes: z.string().optional(),
+});
+
 export const jobCardsRouter = Router();
 
 jobCardsRouter.post(
   "/check-in",
   requireAuth,
+  requireGarageSetup,
   requireRoles("ADVISOR", "OWNER"),
   asyncHandler(async (req, res) => {
     const body = checkinSchema.parse(req.body);
@@ -101,12 +115,19 @@ jobCardsRouter.post(
 
     const trackingLink = `${process.env.APP_BASE_URL}/track/${job.trackingToken}`;
 
+    const deliveryAttempts = await sendTrackingLinkWithFallback({
+      jobId: job.id,
+      recipient: customer.phone,
+      trackingLink,
+    });
+
     res.status(201).json({
       jobId: job.id,
       jobCode: job.jobCode,
       status: job.status,
       trackingLink,
-      message: "Tracking link ready for SMS/WhatsApp delivery",
+      deliveryAttempts,
+      message: "Tracking link delivery attempted via WhatsApp/SMS",
     });
   })
 );
@@ -114,6 +135,7 @@ jobCardsRouter.post(
 jobCardsRouter.get(
   "/",
   requireAuth,
+  requireGarageSetup,
   asyncHandler(async (req, res) => {
     const user = (req as AuthedRequest).user;
     const status = req.query.status as JobStatus | undefined;
@@ -131,6 +153,10 @@ jobCardsRouter.get(
           include: { customer: true },
         },
         estimate: true,
+        qcChecklist: true,
+        timerEntries: {
+          orderBy: { startedAt: "desc" },
+        },
       },
       orderBy: { createdAt: "desc" },
     });
@@ -142,10 +168,11 @@ jobCardsRouter.get(
 jobCardsRouter.post(
   "/:jobId/assign-mechanic",
   requireAuth,
+  requireGarageSetup,
   requireRoles("ADVISOR", "OWNER"),
   asyncHandler(async (req, res) => {
     const body = assignMechanicSchema.parse(req.body);
-    const jobId = req.params.jobId;
+    const jobId = String(req.params.jobId);
 
     const mechanic = await prisma.user.findFirst({
       where: {
@@ -170,11 +197,12 @@ jobCardsRouter.post(
 jobCardsRouter.post(
   "/:jobId/status",
   requireAuth,
+  requireGarageSetup,
   asyncHandler(async (req, res) => {
     const body = updateStatusSchema.parse(req.body);
     const user = (req as AuthedRequest).user;
 
-    const job = await prisma.jobCard.findUnique({ where: { id: req.params.jobId } });
+    const job = await prisma.jobCard.findUnique({ where: { id: String(req.params.jobId) } });
     if (!job) {
       throw new AppError("Job not found", 404);
     }
@@ -206,8 +234,138 @@ jobCardsRouter.post(
 );
 
 jobCardsRouter.post(
+  "/:jobId/timer",
+  requireAuth,
+  requireGarageSetup,
+  requireRoles("MECHANIC"),
+  asyncHandler(async (req, res) => {
+    const body = timerActionSchema.parse(req.body);
+    const user = (req as AuthedRequest).user;
+    const jobId = String(req.params.jobId);
+
+    const job = await prisma.jobCard.findUnique({ where: { id: jobId } });
+    if (!job) {
+      throw new AppError("Job not found", 404);
+    }
+
+    if (job.assignedMechanicId !== user?.id) {
+      throw new AppError("Timer actions are only allowed on your assigned jobs", 403);
+    }
+
+    if (body.action === "START") {
+      const active = await prisma.mechanicTimerEntry.findFirst({
+        where: {
+          jobId,
+          mechanicId: user.id,
+          endedAt: null,
+        },
+      });
+
+      if (active) {
+        throw new AppError("Timer already running", 400);
+      }
+
+      const entry = await prisma.mechanicTimerEntry.create({
+        data: {
+          jobId,
+          mechanicId: user.id,
+          startedAt: new Date(),
+          note: body.note,
+        },
+      });
+
+      return res.status(201).json(entry);
+    }
+
+    const active = await prisma.mechanicTimerEntry.findFirst({
+      where: {
+        jobId,
+        mechanicId: user!.id,
+        endedAt: null,
+      },
+      orderBy: { startedAt: "desc" },
+    });
+
+    if (!active) {
+      throw new AppError("No active timer found", 400);
+    }
+
+    const endedAt = new Date();
+    const durationMinutes = Math.max(1, Math.round((endedAt.getTime() - active.startedAt.getTime()) / 60000));
+
+    const entry = await prisma.mechanicTimerEntry.update({
+      where: { id: active.id },
+      data: {
+        endedAt,
+        durationMinutes,
+        note: body.note ?? active.note,
+      },
+    });
+
+    if (body.action === "COMPLETE" && job.status === "IN_REPAIR") {
+      await prisma.jobCard.update({
+        where: { id: job.id },
+        data: { status: "QC" },
+      });
+
+      await prisma.jobStatusLog.create({
+        data: {
+          jobId: job.id,
+          fromStatus: job.status,
+          toStatus: "QC",
+          changedById: user!.id,
+          note: "Mechanic marked repair complete",
+        },
+      });
+    }
+
+    res.json(entry);
+  })
+);
+
+jobCardsRouter.post(
+  "/:jobId/qc-checklist",
+  requireAuth,
+  requireGarageSetup,
+  requireRoles("OWNER", "ADVISOR", "MECHANIC"),
+  asyncHandler(async (req, res) => {
+    const body = qcChecklistSchema.parse(req.body);
+    const user = (req as AuthedRequest).user;
+    const jobId = String(req.params.jobId);
+
+    const job = await prisma.jobCard.findUnique({ where: { id: jobId } });
+    if (!job) {
+      throw new AppError("Job not found", 404);
+    }
+
+    const checklist = await prisma.qCChecklist.upsert({
+      where: { jobId },
+      update: {
+        issueResolved: body.issueResolved,
+        testDriveCompleted: body.testDriveCompleted,
+        vehicleCleaned: body.vehicleCleaned,
+        notes: body.notes,
+        checkedById: user!.id,
+        checkedAt: new Date(),
+      },
+      create: {
+        jobId,
+        issueResolved: body.issueResolved,
+        testDriveCompleted: body.testDriveCompleted,
+        vehicleCleaned: body.vehicleCleaned,
+        notes: body.notes,
+        checkedById: user!.id,
+      },
+    });
+
+    res.status(201).json(checklist);
+  })
+);
+
+jobCardsRouter.post(
   "/:jobId/photos",
   requireAuth,
+  requireGarageSetup,
   requireRoles("MECHANIC", "ADVISOR", "OWNER"),
   asyncHandler(async (req, res) => {
     const body = z
@@ -219,7 +377,7 @@ jobCardsRouter.post(
 
     const photo = await prisma.photo.create({
       data: {
-        jobId: req.params.jobId,
+        jobId: String(req.params.jobId),
         imageUrl: body.imageUrl,
         stage: body.stage,
       },

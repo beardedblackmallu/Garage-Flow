@@ -2,21 +2,25 @@ import Link from "next/link";
 
 export default function HomePage() {
   return (
-    <main>
+    <section className="grid">
       <div className="card" style={{ padding: 24 }}>
-        <h1 style={{ marginTop: 0 }}>GarageOS MVP</h1>
-        <p style={{ color: "#4b6470" }}>
-          Digital workflow for garage operations from check-in to delivery.
+        <p style={{ margin: 0, color: "hsl(250 84% 46%)", fontWeight: 600 }}>GarageOS MVP</p>
+        <h1 className="page-title" style={{ marginTop: 6 }}>
+          Workflow, transparency, and delivery in one system.
+        </h1>
+        <p className="page-subtitle">
+          Digitize check-in, estimate approvals, repairs, invoice and customer tracking using a single workflow.
         </p>
-        <div className="row">
-          <Link href="/login" className="btn primary">
+
+        <div className="row" style={{ marginTop: 14 }}>
+          <Link href="/register" className="btn primary">
+            Register Garage
+          </Link>
+          <Link href="/login" className="btn secondary">
             Staff Login
           </Link>
-          <span style={{ color: "#4b6470", alignSelf: "center" }}>
-            Customer tracking opens via tokenized link
-          </span>
         </div>
       </div>
-    </main>
+    </section>
   );
 }

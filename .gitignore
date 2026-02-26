@@ -5,3 +5,10 @@ dist
 .env.*
 coverage
 npm-debug.log*
+
+# Local OS/editor artifacts
+.DS_Store
+*.tsbuildinfo
+
+# Runtime outputs
+backups/

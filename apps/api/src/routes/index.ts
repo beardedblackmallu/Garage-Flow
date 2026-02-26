@@ -6,6 +6,8 @@ import { estimatesRouter } from "../modules/estimates/routes";
 import { garagesRouter } from "../modules/garages/routes";
 import { invoicesRouter } from "../modules/invoices/routes";
 import { jobCardsRouter } from "../modules/job-cards/routes";
+import { mediaRouter } from "../modules/media/routes";
+import { opsRouter } from "../modules/ops/routes";
 import { reportsRouter } from "../modules/reports/routes";
 import { usersRouter } from "../modules/users/routes";
 
@@ -24,3 +26,5 @@ apiRouter.use("/invoices", invoicesRouter);
 apiRouter.use("/dashboard", dashboardRouter);
 apiRouter.use("/reports", reportsRouter);
 apiRouter.use("/admin", adminRouter);
+apiRouter.use("/media", mediaRouter);
+apiRouter.use("/ops", opsRouter);

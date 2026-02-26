@@ -36,7 +36,7 @@ adminRouter.post(
   asyncHandler(async (req, res) => {
     const body = statusSchema.parse(req.body);
     const updated = await prisma.garage.update({
-      where: { id: req.params.id },
+      where: { id: String(req.params.id) },
       data: {
         status: body.status,
         subscriptionStatus: body.status === "SUSPENDED" ? "SUSPENDED" : undefined,

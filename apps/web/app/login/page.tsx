@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "../../lib/api";
@@ -28,29 +29,34 @@ export default function LoginPage() {
   }
 
   return (
-    <main style={{ maxWidth: 460 }}>
+    <section style={{ maxWidth: 520, margin: "0 auto" }}>
       <form className="card" onSubmit={onSubmit}>
-        <h2 style={{ marginTop: 0 }}>Login</h2>
-        <p style={{ color: "#4b6470", marginTop: 0 }}>Use your advisor/mechanic/owner credentials.</p>
+        <h2 className="page-title">Welcome Back</h2>
+        <p className="page-subtitle">Use your owner, advisor, or mechanic credentials.</p>
 
-        <label>Phone</label>
-        <input className="input" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+        <div className="stack" style={{ marginTop: 12 }}>
+          <input className="input" placeholder="Phone" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+          <input
+            className="input"
+            type="password"
+            placeholder="Password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+        </div>
 
-        <label style={{ marginTop: 10, display: "block" }}>Password</label>
-        <input
-          className="input"
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-        />
+        {error ? <p style={{ color: "var(--danger)" }}>{error}</p> : null}
 
-        {error ? <p style={{ color: "#bb3e03" }}>{error}</p> : null}
-
-        <button className="btn primary" type="submit" style={{ marginTop: 12, width: "100%" }}>
-          Sign In
-        </button>
+        <div className="stack" style={{ marginTop: 12 }}>
+          <button className="btn primary" type="submit" style={{ width: "100%" }}>
+            Sign In
+          </button>
+          <Link href="/register" className="btn secondary" style={{ textAlign: "center" }}>
+            New Garage? Register
+          </Link>
+        </div>
       </form>
-    </main>
+    </section>
   );
 }

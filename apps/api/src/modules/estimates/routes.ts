@@ -3,7 +3,7 @@ import { z } from "zod";
 import { asyncHandler } from "../../lib/async-handler";
 import { AppError } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
-import { AuthedRequest, requireAuth, requireRoles } from "../../middleware/auth";
+import { AuthedRequest, requireAuth, requireGarageSetup, requireRoles } from "../../middleware/auth";
 
 const createEstimateSchema = z.object({
   diagnosisNotes: z.string().min(3),
@@ -24,12 +24,13 @@ export const estimatesRouter = Router();
 estimatesRouter.post(
   "/:jobId",
   requireAuth,
+  requireGarageSetup,
   requireRoles("ADVISOR", "OWNER"),
   asyncHandler(async (req, res) => {
     const body = createEstimateSchema.parse(req.body);
     const user = (req as AuthedRequest).user;
 
-    const job = await prisma.jobCard.findUnique({ where: { id: req.params.jobId } });
+    const job = await prisma.jobCard.findUnique({ where: { id: String(req.params.jobId) } });
     if (!job || job.garageId !== user?.garageId) {
       throw new AppError("Job not found", 404);
     }
@@ -87,7 +88,7 @@ estimatesRouter.post(
     const body = estimateActionSchema.parse(req.body);
 
     const estimate = await prisma.estimate.findUnique({
-      where: { jobId: req.params.jobId },
+      where: { jobId: String(req.params.jobId) },
       include: { job: true },
     });
 

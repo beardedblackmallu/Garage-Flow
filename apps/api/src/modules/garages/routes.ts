@@ -5,6 +5,7 @@ import { AppError } from "../../lib/errors";
 import { hashPassword } from "../../lib/auth";
 import { prisma } from "../../lib/prisma";
 import { generateGarageCode } from "../../lib/id";
+import { sendMessageWithFallback } from "../messaging/service";
 import { AuthedRequest, requireAuth, requireRoles } from "../../middleware/auth";
 
 const registerGarageSchema = z.object({
@@ -58,11 +59,46 @@ garagesRouter.post(
       },
     });
 
+    const loginUrl = `${process.env.APP_BASE_URL}/login`;
+    const credentialMessage = [
+      `GarageOS access created for ${garage.name}.`,
+      `Garage code: ${garage.garageCode}`,
+      `Login phone: ${body.phone}`,
+      "Password: the one set during registration.",
+      `Login URL: ${loginUrl}`,
+    ].join("\n");
+
+    let credentialDispatch = {
+      attempted: false,
+      sent: false,
+      channels: [] as string[],
+    };
+
+    try {
+      const attempts = await sendMessageWithFallback({
+        recipient: body.phone,
+        message: credentialMessage,
+      });
+
+      credentialDispatch = {
+        attempted: true,
+        sent: attempts.some((a) => a.status === "SENT"),
+        channels: attempts.map((a) => `${a.channel}:${a.status}`),
+      };
+    } catch {
+      credentialDispatch = {
+        attempted: true,
+        sent: false,
+        channels: ["DISPATCH_ERROR"],
+      };
+    }
+
     res.status(201).json({
       garageId: garage.id,
       garageCode: garage.garageCode,
       adminUserId: admin.id,
       trialEndsAt: garage.trialEndsAt,
+      credentialDispatch,
     });
   })
 );
@@ -103,4 +139,3 @@ garagesRouter.post(
     res.json({ message: "Setup completed" });
   })
 );
-
