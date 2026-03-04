@@ -10,6 +10,7 @@ type ReportsData = {
     mechanicName: string;
     deliveredJobs: number;
     totalMinutes: number;
+    revenueGenerated?: number;
   }>;
   revenueByDay: Array<{ date: string; revenue: number }>;
   revenueByServiceType: Array<{ serviceType: string; revenue: number }>;
@@ -20,6 +21,9 @@ type ReportsData = {
   estimateApprovalTrend: Array<{ date: string; avgHours: number }>;
   photoCompliancePercent: number;
   photoComplianceTrend: Array<{ month: string; compliancePercent: number }>;
+  avgTicketSize: number;
+  monthlyGrossMarginPercent: number;
+  marginReadyJobs: number;
 };
 
 export default function ReportsPage() {
@@ -71,12 +75,12 @@ export default function ReportsPage() {
           <p style={{ margin: "8px 0 0", fontSize: 28, fontWeight: 700 }}>{data?.averageEstimateApprovalHours ?? "-"}h</p>
         </div>
         <div className="card">
-          <p className="muted" style={{ margin: 0 }}>Service Types</p>
-          <p style={{ margin: "8px 0 0", fontSize: 28, fontWeight: 700 }}>{data?.revenueByServiceType.length ?? "-"}</p>
+          <p className="muted" style={{ margin: 0 }}>Avg Ticket Size</p>
+          <p style={{ margin: "8px 0 0", fontSize: 28, fontWeight: 700 }}>INR {data?.avgTicketSize ?? "-"}</p>
         </div>
         <div className="card">
-          <p className="muted" style={{ margin: 0 }}>Revenue Days</p>
-          <p style={{ margin: "8px 0 0", fontSize: 28, fontWeight: 700 }}>{data?.revenueByDay.length ?? "-"}</p>
+          <p className="muted" style={{ margin: 0 }}>Monthly Gross Margin</p>
+          <p style={{ margin: "8px 0 0", fontSize: 28, fontWeight: 700 }}>{data?.monthlyGrossMarginPercent ?? "-"}%</p>
         </div>
       </div>
 
@@ -110,13 +114,13 @@ export default function ReportsPage() {
 
       <div className="row" style={{ alignItems: "flex-start" }}>
         <div className="card" style={{ flex: 1, minWidth: 320 }}>
-          <h3 style={{ marginTop: 0 }}>Mechanic Productivity</h3>
+          <h3 style={{ marginTop: 0 }}>Mechanic Productivity (Revenue Aware)</h3>
           <div className="stack">
             {data?.mechanicProductivity.map((mechanic) => (
               <div key={mechanic.mechanicId} className="card" style={{ borderStyle: "dashed" }}>
                 <strong>{mechanic.mechanicName}</strong>
                 <p className="muted" style={{ margin: "6px 0 0" }}>
-                  Jobs Delivered: {mechanic.deliveredJobs} | Time Logged: {mechanic.totalMinutes} min
+                  Jobs Delivered: {mechanic.deliveredJobs} | Time Logged: {mechanic.totalMinutes} min | Revenue: INR {mechanic.revenueGenerated ?? 0}
                 </p>
               </div>
             ))}

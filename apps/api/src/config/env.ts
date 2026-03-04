@@ -15,7 +15,11 @@ const envSchema = z.object({
   AWS_SECRET_ACCESS_KEY: z.string().optional(),
   WHATSAPP_PROVIDER_URL: z.string().url().optional(),
   SMS_PROVIDER_URL: z.string().url().optional(),
+  PUSH_PROVIDER_URL: z.string().url().optional(),
+  OTP_PROVIDER_URL: z.string().url().optional(),
+  PAYMENT_PROVIDER_URL: z.string().url().optional(),
   PROVIDER_API_KEY: z.string().optional(),
+  REMINDER_CRON_ENABLED: z.string().optional(),
 });
 
 export const env = envSchema.parse(process.env);

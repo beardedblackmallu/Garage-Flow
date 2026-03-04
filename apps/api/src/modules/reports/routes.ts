@@ -26,6 +26,7 @@ reportsRouter.get(
     }
 
     const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
     const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
 
@@ -38,6 +39,7 @@ reportsRouter.get(
       openedJobs,
       estimatesWithAction,
       jobsWithPhotos,
+      deliveredJobsWithMargins,
     ] = await Promise.all([
       prisma.jobCard.groupBy({
         by: ["status"],
@@ -50,8 +52,11 @@ reportsRouter.get(
           id: true,
           name: true,
           assignedJobs: {
-            where: { status: "DELIVERED" },
-            select: { id: true },
+            where: { garageId, status: "DELIVERED" },
+            select: {
+              id: true,
+              estimate: { select: { total: true } },
+            },
           },
           timerEntries: {
             where: {
@@ -127,15 +132,33 @@ reportsRouter.get(
           },
         },
       }),
+      prisma.jobCard.findMany({
+        where: {
+          garageId,
+          status: "DELIVERED",
+          deliveryTime: { gte: monthStart },
+        },
+        select: {
+          id: true,
+          totalCost: true,
+          partsCost: true,
+          labourCost: true,
+          marginPercentage: true,
+          estimate: { select: { total: true } },
+        },
+      }),
     ]);
 
     const mechanicProductivity = mechanics.map((mechanic) => {
       const totalMinutes = mechanic.timerEntries.reduce((sum, entry) => sum + (entry.durationMinutes ?? 0), 0);
+      const revenueGenerated = mechanic.assignedJobs.reduce((sum, j) => sum + Number(j.estimate?.total ?? 0), 0);
+
       return {
         mechanicId: mechanic.id,
         mechanicName: mechanic.name,
         deliveredJobs: mechanic.assignedJobs.length,
         totalMinutes,
+        revenueGenerated: Number(revenueGenerated.toFixed(2)),
       };
     });
 
@@ -163,6 +186,9 @@ reportsRouter.get(
       .map(([serviceType, revenue]) => ({ serviceType, revenue: Number(revenue.toFixed(2)) }))
       .sort((a, b) => b.revenue - a.revenue)
       .slice(0, 10);
+
+    const totalRevenueWindow = deliveredInvoices.reduce((sum, i) => sum + Number(i.job.estimate?.total ?? 0), 0);
+    const avgTicketSize = deliveredInvoices.length > 0 ? Number((totalRevenueWindow / deliveredInvoices.length).toFixed(2)) : 0;
 
     const jobsByCustomer = new Map<string, Date[]>();
     jobsWithCustomer.forEach((job) => {
@@ -260,11 +286,25 @@ reportsRouter.get(
         compliancePercent: agg.total > 0 ? Number(((agg.compliant / agg.total) * 100).toFixed(2)) : 0,
       }));
 
+    const marginReadyJobs = deliveredJobsWithMargins.filter((j) => j.totalCost !== null || j.marginPercentage !== null);
+    const marginSeries = marginReadyJobs.map((job) => {
+      const total = Number(job.estimate?.total ?? 0);
+      const cost = Number(job.totalCost ?? Number(job.partsCost ?? 0) + Number(job.labourCost ?? 0));
+      const marginPercent = total > 0 ? ((total - cost) / total) * 100 : 0;
+      return marginPercent;
+    });
+
+    const monthlyGrossMarginPercent =
+      marginSeries.length > 0
+        ? Number((marginSeries.reduce((sum, m) => sum + m, 0) / marginSeries.length).toFixed(2))
+        : 0;
+
     res.json({
       jobsByStatus,
       mechanicProductivity,
       revenueByDay,
       revenueByServiceType,
+      avgTicketSize,
       repeatCustomerPercent: Number(repeatCustomerPercent.toFixed(2)),
       repeatCustomerTrend,
       trackingLinkOpenRate,
@@ -272,6 +312,8 @@ reportsRouter.get(
       estimateApprovalTrend,
       photoCompliancePercent,
       photoComplianceTrend,
+      monthlyGrossMarginPercent,
+      marginReadyJobs: marginReadyJobs.length,
     });
   })
 );

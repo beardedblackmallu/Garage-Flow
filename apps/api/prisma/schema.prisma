@@ -28,6 +28,8 @@ enum GarageStatus {
 }
 
 enum JobStatus {
+  APPOINTMENT_SCHEDULED
+  VEHICLE_ARRIVED
   CHECKED_IN
   AWAITING_APPROVAL
   IN_REPAIR
@@ -82,6 +84,10 @@ model Garage {
   subscriptionStatus SubscriptionStatus @default(TRIAL)
   status             GarageStatus       @default(PENDING)
   trialEndsAt        DateTime
+  workingHoursStart  String?
+  workingHoursEnd    String?
+  maxCarsPerHour     Int?
+  maxCarsPerDay      Int?
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 
@@ -89,6 +95,11 @@ model Garage {
   standardServices StandardService[]
   labourTemplates  LabourTemplate[]
   jobCards         JobCard[]
+  appointments     Appointment[]
+  maintenanceRules MaintenanceRule[]
+  reminders        Reminder[]
+  servicePackages  ServicePackage[]
+  mechanicDailyStats MechanicDailyStat[]
 }
 
 model User {
@@ -107,6 +118,8 @@ model User {
   assignedJobs JobCard[]            @relation("MechanicAssignments")
   timerEntries MechanicTimerEntry[] @relation("TimerEntriesByMechanic")
   qcChecklists QCChecklist[]        @relation("QCCheckedBy")
+  appointmentsBooked Appointment[]      @relation("AppointmentAdvisor")
+  mechanicDailyStats MechanicDailyStat[] @relation("MechanicDailyStatMechanic")
 }
 
 model StandardService {
@@ -142,6 +155,8 @@ model Customer {
   updatedAt DateTime @updatedAt
 
   vehicles Vehicle[]
+  customerAccount  CustomerAccount?
+  customerPackages CustomerPackage[]
 
   @@unique([phone])
 }
@@ -158,6 +173,10 @@ model Vehicle {
 
   customer Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
   jobCards JobCard[]
+  appointments    Appointment[]
+  reminders       Reminder[]
+  healthSnapshots VehicleHealthSnapshot[]
+  customerPackages CustomerPackage[]
 }
 
 model JobCard {
@@ -173,6 +192,10 @@ model JobCard {
   checkinTime          DateTime
   deliveryTime         DateTime?
   trackingToken        String    @unique
+  totalCost            Decimal?  @db.Decimal(10, 2)
+  partsCost            Decimal?  @db.Decimal(10, 2)
+  labourCost           Decimal?  @db.Decimal(10, 2)
+  marginPercentage     Decimal?  @db.Decimal(5, 2)
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 
@@ -311,4 +334,219 @@ model TrackingLinkEvent {
   job JobCard @relation(fields: [jobId], references: [id], onDelete: Cascade)
 
   @@index([jobId, openedAt])
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  ARRIVED
+  CANCELLED
+  COMPLETED
+}
+
+enum ReminderStatus {
+  UPCOMING
+  OVERDUE
+  SENT
+  COMPLETED
+  DISMISSED
+}
+
+enum ReminderChannel {
+  PUSH
+  SMS
+}
+
+enum PackagePurchaseStatus {
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+enum OtpPurpose {
+  LOGIN
+  ACCOUNT_LINK
+}
+
+enum OtpStatus {
+  PENDING
+  VERIFIED
+  EXPIRED
+  FAILED
+}
+
+model Appointment {
+  id               String            @id @default(cuid())
+  garageId         String
+  vehicleId        String
+  advisorId        String?
+  serviceType      String
+  startTime        DateTime
+  expectedDuration Int
+  status           AppointmentStatus @default(SCHEDULED)
+  notes            String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  garage  Garage  @relation(fields: [garageId], references: [id], onDelete: Cascade)
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  advisor User?   @relation("AppointmentAdvisor", fields: [advisorId], references: [id])
+
+  @@index([garageId, startTime])
+  @@index([vehicleId, startTime])
+  @@index([status, startTime])
+}
+
+model MaintenanceRule {
+  id                String   @id @default(cuid())
+  garageId          String
+  serviceType       String
+  kmInterval        Int?
+  timeIntervalDays  Int?
+  estimatedCostLow  Decimal? @db.Decimal(10, 2)
+  estimatedCostHigh Decimal? @db.Decimal(10, 2)
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  garage Garage @relation(fields: [garageId], references: [id], onDelete: Cascade)
+  reminders Reminder[]
+
+  @@index([garageId, serviceType])
+}
+
+model Reminder {
+  id          String          @id @default(cuid())
+  garageId    String
+  vehicleId   String
+  ruleId      String
+  dueDate     DateTime
+  status      ReminderStatus  @default(UPCOMING)
+  channel     ReminderChannel @default(PUSH)
+  sentAt      DateTime?
+  completedAt DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  garage  Garage          @relation(fields: [garageId], references: [id], onDelete: Cascade)
+  vehicle Vehicle         @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  rule    MaintenanceRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+
+  @@index([garageId, dueDate])
+  @@index([vehicleId, dueDate])
+  @@index([status, dueDate])
+}
+
+model CustomerAccount {
+  id          String   @id @default(cuid())
+  customerId  String   @unique
+  phone       String   @unique
+  pushToken   String?
+  lastLoginAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  otpCodes  CustomerOtpCode[]
+}
+
+model CustomerOtpCode {
+  id         String     @id @default(cuid())
+  accountId  String
+  otpHash    String
+  purpose    OtpPurpose @default(LOGIN)
+  status     OtpStatus  @default(PENDING)
+  expiresAt  DateTime
+  verifiedAt DateTime?
+  createdAt  DateTime   @default(now())
+
+  account CustomerAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, status])
+  @@index([expiresAt])
+}
+
+model VehicleHealthSnapshot {
+  id                    String   @id @default(cuid())
+  vehicleId             String
+  healthScore           Int
+  serviceFrequencyScore Int
+  openIssuesScore       Int
+  ageScore              Int
+  maintenanceScore      Int
+  calculatedAt          DateTime @default(now())
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([vehicleId, calculatedAt])
+}
+
+model ServicePackage {
+  id               String   @id @default(cuid())
+  garageId         String
+  name             String
+  includedServices String[]
+  validityMonths   Int?
+  validityKm       Int?
+  price            Decimal  @db.Decimal(10, 2)
+  maxVisits        Int
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  garage Garage @relation(fields: [garageId], references: [id], onDelete: Cascade)
+  customerPackages CustomerPackage[]
+
+  @@index([garageId, isActive])
+}
+
+model CustomerPackage {
+  id              String                @id @default(cuid())
+  customerId      String
+  packageId       String
+  vehicleId       String?
+  purchaseDate    DateTime              @default(now())
+  expiryDate      DateTime
+  visitsRemaining Int
+  status          PackagePurchaseStatus @default(ACTIVE)
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  customer Customer       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  package  ServicePackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  vehicle  Vehicle?       @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  usageLogs CustomerPackageUsage[]
+
+  @@index([customerId, status])
+  @@index([packageId, status])
+}
+
+model CustomerPackageUsage {
+  id                String   @id @default(cuid())
+  customerPackageId String
+  jobId             String?
+  usedAt            DateTime @default(now())
+  note              String?
+
+  customerPackage CustomerPackage @relation(fields: [customerPackageId], references: [id], onDelete: Cascade)
+
+  @@index([customerPackageId, usedAt])
+}
+
+model MechanicDailyStat {
+  id               String   @id @default(cuid())
+  garageId         String
+  mechanicId       String
+  statDate         DateTime
+  jobsCompleted    Int      @default(0)
+  avgRepairMins    Int      @default(0)
+  revenueGenerated Decimal  @db.Decimal(10, 2) @default(0)
+  reworkRate       Decimal  @db.Decimal(5, 2) @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  garage   Garage @relation(fields: [garageId], references: [id], onDelete: Cascade)
+  mechanic User   @relation("MechanicDailyStatMechanic", fields: [mechanicId], references: [id], onDelete: Cascade)
+
+  @@unique([garageId, mechanicId, statDate])
+  @@index([garageId, statDate])
 }

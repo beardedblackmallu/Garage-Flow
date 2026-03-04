@@ -23,7 +23,7 @@ const checkinSchema = z.object({
 });
 
 const updateStatusSchema = z.object({
-  toStatus: z.enum(["AWAITING_APPROVAL", "IN_REPAIR", "QC", "READY_FOR_PICKUP", "DELIVERED"]),
+  toStatus: z.enum(["VEHICLE_ARRIVED", "CHECKED_IN", "AWAITING_APPROVAL", "IN_REPAIR", "QC", "READY_FOR_PICKUP", "DELIVERED"]),
   note: z.string().optional(),
 });
 

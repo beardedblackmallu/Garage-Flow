@@ -347,9 +347,26 @@ export default function DashboardPage() {
         </div>
         <div className="row" style={{ gap: 8 }}>
           {(role === "OWNER" || role === "ADVISOR") && (
-            <Link href="/reports" className="btn secondary">
-              Reports
-            </Link>
+            <>
+              <Link href="/appointments" className="btn secondary">
+                Appointments
+              </Link>
+              <Link href="/maintenance" className="btn secondary">
+                Maintenance
+              </Link>
+              <Link href="/packages" className="btn secondary">
+                Packages
+              </Link>
+              <Link href="/mechanics" className="btn secondary">
+                Mechanics
+              </Link>
+              <Link href="/customer-v2" className="btn secondary">
+                Customer v2
+              </Link>
+              <Link href="/reports" className="btn secondary">
+                Reports
+              </Link>
+            </>
           )}
           {role === "OWNER" && (
             <Link href="/setup" className="btn secondary">
