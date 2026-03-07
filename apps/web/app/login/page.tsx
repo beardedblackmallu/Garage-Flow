@@ -4,6 +4,17 @@ import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "../../lib/api";
+import { IN_PHONE_PATTERN, normalizeIndianPhoneInput } from "../../lib/phone";
+
+type LoginResponse = {
+  token: string;
+  user: {
+    id: string;
+    name: string;
+    role: string;
+    garageId?: string | null;
+  };
+};
 
 export default function LoginPage() {
   const router = useRouter();
@@ -16,12 +27,13 @@ export default function LoginPage() {
     setError(null);
 
     try {
-      const data = await apiFetch<{ token: string; user: { role: string } }>("/auth/login", {
+      const data = await apiFetch<LoginResponse>("/auth/login", {
         method: "POST",
         body: JSON.stringify({ phone, password }),
       });
       localStorage.setItem("garageos_token", data.token);
       localStorage.setItem("garageos_role", data.user.role);
+      localStorage.setItem("garageos_user", JSON.stringify(data.user));
       router.push("/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
@@ -35,15 +47,33 @@ export default function LoginPage() {
         <p className="page-subtitle">Use your owner, advisor, or mechanic credentials.</p>
 
         <div className="stack" style={{ marginTop: 12 }}>
-          <input className="input" placeholder="Phone" value={phone} onChange={(e) => setPhone(e.target.value)} required />
-          <input
-            className="input"
-            type="password"
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
+          <label className="field">
+            <span className="field-label">Phone</span>
+            <div className="phone-input">
+              <span className="phone-prefix">+91</span>
+              <input
+                className="input phone-control"
+                placeholder="8248034405"
+                value={phone}
+                onChange={(e) => setPhone(normalizeIndianPhoneInput(e.target.value))}
+                inputMode="numeric"
+                pattern={IN_PHONE_PATTERN}
+                maxLength={10}
+                required
+              />
+            </div>
+          </label>
+          <label className="field">
+            <span className="field-label">Password</span>
+            <input
+              className="input"
+              type="password"
+              placeholder="Enter password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </label>
         </div>
 
         {error ? <p style={{ color: "var(--danger)" }}>{error}</p> : null}

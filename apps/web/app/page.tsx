@@ -1,6 +1,30 @@
+"use client";
+
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 
 export default function HomePage() {
+  const router = useRouter();
+  const [checked, setChecked] = useState(false);
+
+  useEffect(() => {
+    const hasSession = Boolean(localStorage.getItem("garageos_token"));
+    if (hasSession) {
+      router.replace("/dashboard");
+      return;
+    }
+    setChecked(true);
+  }, [router]);
+
+  if (!checked) {
+    return (
+      <section className="grid">
+        <div className="state-card loading">Checking session...</div>
+      </section>
+    );
+  }
+
   return (
     <section className="grid">
       <div className="card" style={{ padding: 24 }}>

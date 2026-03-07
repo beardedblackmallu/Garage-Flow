@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { apiFetch } from "../../lib/api";
+import { IN_PHONE_PATTERN, normalizeIndianPhoneInput } from "../../lib/phone";
 
 type GarageSetupPayload = {
   standardServices: Array<{ name: string; basePrice: number }>;
@@ -111,64 +112,77 @@ export default function SetupPage() {
         <form className="card" style={{ flex: 1, minWidth: 340 }} onSubmit={submitSetup}>
           <h3 style={{ marginTop: 0 }}>Garage Setup</h3>
           <div className="stack">
-            <input
-              className="input"
-              placeholder="Standard Service Name"
-              value={setupPayload.standardServices[0].name}
-              onChange={(e) =>
-                setSetupPayload((prev) => ({
-                  ...prev,
-                  standardServices: [{ ...prev.standardServices[0], name: e.target.value }],
-                }))
-              }
-              required
-            />
-            <input
-              className="input"
-              type="number"
-              min={1}
-              placeholder="Base Price (INR)"
-              value={setupPayload.standardServices[0].basePrice}
-              onChange={(e) =>
-                setSetupPayload((prev) => ({
-                  ...prev,
-                  standardServices: [{ ...prev.standardServices[0], basePrice: Number(e.target.value) }],
-                }))
-              }
-              required
-            />
-            <input
-              className="input"
-              placeholder="Labour Template"
-              value={setupPayload.labourTemplates[0].title}
-              onChange={(e) =>
-                setSetupPayload((prev) => ({
-                  ...prev,
-                  labourTemplates: [{ ...prev.labourTemplates[0], title: e.target.value }],
-                }))
-              }
-              required
-            />
-            <input
-              className="input"
-              type="number"
-              min={1}
-              placeholder="Hourly Rate (INR)"
-              value={setupPayload.labourTemplates[0].hourlyRate}
-              onChange={(e) =>
-                setSetupPayload((prev) => ({
-                  ...prev,
-                  labourTemplates: [{ ...prev.labourTemplates[0], hourlyRate: Number(e.target.value) }],
-                }))
-              }
-              required
-            />
-            <input
-              className="input"
-              placeholder="Logo URL (optional)"
-              value={setupPayload.logoUrl}
-              onChange={(e) => setSetupPayload((prev) => ({ ...prev, logoUrl: e.target.value }))}
-            />
+            <label className="field">
+              <span className="field-label">Standard Service Name</span>
+              <input
+                className="input"
+                placeholder="Oil Change"
+                value={setupPayload.standardServices[0].name}
+                onChange={(e) =>
+                  setSetupPayload((prev) => ({
+                    ...prev,
+                    standardServices: [{ ...prev.standardServices[0], name: e.target.value }],
+                  }))
+                }
+                required
+              />
+            </label>
+            <label className="field">
+              <span className="field-label">Base Price (INR)</span>
+              <input
+                className="input"
+                type="number"
+                min={1}
+                value={setupPayload.standardServices[0].basePrice}
+                onChange={(e) =>
+                  setSetupPayload((prev) => ({
+                    ...prev,
+                    standardServices: [{ ...prev.standardServices[0], basePrice: Number(e.target.value) }],
+                  }))
+                }
+                required
+              />
+            </label>
+            <label className="field">
+              <span className="field-label">Labour Template</span>
+              <input
+                className="input"
+                placeholder="General Labour"
+                value={setupPayload.labourTemplates[0].title}
+                onChange={(e) =>
+                  setSetupPayload((prev) => ({
+                    ...prev,
+                    labourTemplates: [{ ...prev.labourTemplates[0], title: e.target.value }],
+                  }))
+                }
+                required
+              />
+            </label>
+            <label className="field">
+              <span className="field-label">Hourly Rate (INR)</span>
+              <input
+                className="input"
+                type="number"
+                min={1}
+                value={setupPayload.labourTemplates[0].hourlyRate}
+                onChange={(e) =>
+                  setSetupPayload((prev) => ({
+                    ...prev,
+                    labourTemplates: [{ ...prev.labourTemplates[0], hourlyRate: Number(e.target.value) }],
+                  }))
+                }
+                required
+              />
+            </label>
+            <label className="field">
+              <span className="field-label">Logo URL (Optional)</span>
+              <input
+                className="input"
+                placeholder="https://..."
+                value={setupPayload.logoUrl}
+                onChange={(e) => setSetupPayload((prev) => ({ ...prev, logoUrl: e.target.value }))}
+              />
+            </label>
           </div>
 
           <button className="btn primary" type="submit" style={{ marginTop: 12 }}>
@@ -179,43 +193,64 @@ export default function SetupPage() {
         <form className="card" style={{ flex: 1, minWidth: 340 }} onSubmit={createTeamMember}>
           <h3 style={{ marginTop: 0 }}>Create Team Member</h3>
           <div className="stack">
-            <input
-              className="input"
-              placeholder="Name"
-              value={teamForm.name}
-              onChange={(e) => setTeamForm((prev) => ({ ...prev, name: e.target.value }))}
-              required
-            />
-            <input
-              className="input"
-              placeholder="Phone"
-              value={teamForm.phone}
-              onChange={(e) => setTeamForm((prev) => ({ ...prev, phone: e.target.value }))}
-              required
-            />
-            <input
-              className="input"
-              type="email"
-              placeholder="Email (optional)"
-              value={teamForm.email}
-              onChange={(e) => setTeamForm((prev) => ({ ...prev, email: e.target.value }))}
-            />
-            <select
-              className="select"
-              value={teamForm.role}
-              onChange={(e) => setTeamForm((prev) => ({ ...prev, role: e.target.value as "ADVISOR" | "MECHANIC" }))}
-            >
-              <option value="ADVISOR">Service Advisor</option>
-              <option value="MECHANIC">Mechanic</option>
-            </select>
-            <input
-              className="input"
-              type="password"
-              placeholder="Temporary Password"
-              value={teamForm.password}
-              onChange={(e) => setTeamForm((prev) => ({ ...prev, password: e.target.value }))}
-              required
-            />
+            <label className="field">
+              <span className="field-label">Name</span>
+              <input
+                className="input"
+                placeholder="Arun"
+                value={teamForm.name}
+                onChange={(e) => setTeamForm((prev) => ({ ...prev, name: e.target.value }))}
+                required
+              />
+            </label>
+            <label className="field">
+              <span className="field-label">Phone</span>
+              <div className="phone-input">
+                <span className="phone-prefix">+91</span>
+                <input
+                  className="input phone-control"
+                  placeholder="8248034405"
+                  value={teamForm.phone}
+                  onChange={(e) => setTeamForm((prev) => ({ ...prev, phone: normalizeIndianPhoneInput(e.target.value) }))}
+                  inputMode="numeric"
+                  pattern={IN_PHONE_PATTERN}
+                  maxLength={10}
+                  required
+                />
+              </div>
+            </label>
+            <label className="field">
+              <span className="field-label">Email (Optional)</span>
+              <input
+                className="input"
+                type="email"
+                placeholder="advisor@garage.com"
+                value={teamForm.email}
+                onChange={(e) => setTeamForm((prev) => ({ ...prev, email: e.target.value }))}
+              />
+            </label>
+            <label className="field">
+              <span className="field-label">Role</span>
+              <select
+                className="select"
+                value={teamForm.role}
+                onChange={(e) => setTeamForm((prev) => ({ ...prev, role: e.target.value as "ADVISOR" | "MECHANIC" }))}
+              >
+                <option value="ADVISOR">Service Advisor</option>
+                <option value="MECHANIC">Mechanic</option>
+              </select>
+            </label>
+            <label className="field">
+              <span className="field-label">Temporary Password</span>
+              <input
+                className="input"
+                type="password"
+                placeholder="Minimum 6 characters"
+                value={teamForm.password}
+                onChange={(e) => setTeamForm((prev) => ({ ...prev, password: e.target.value }))}
+                required
+              />
+            </label>
           </div>
 
           <button className="btn primary" type="submit" style={{ marginTop: 12 }}>

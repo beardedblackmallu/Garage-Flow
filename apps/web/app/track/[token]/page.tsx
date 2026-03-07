@@ -164,12 +164,15 @@ export default function TrackPage() {
                     Reject
                   </button>
                 </div>
-                <textarea
-                  className="textarea"
-                  placeholder="Need clarification? Write your note"
-                  value={clarification}
-                  onChange={(e) => setClarification(e.target.value)}
-                />
+                <label className="field">
+                  <span className="field-label">Clarification Note</span>
+                  <textarea
+                    className="textarea"
+                    placeholder="Need clarification? Write your note"
+                    value={clarification}
+                    onChange={(e) => setClarification(e.target.value)}
+                  />
+                </label>
                 <button className="btn secondary" onClick={() => sendEstimateAction("NEEDS_CLARIFICATION")}>
                   Request Clarification
                 </button>

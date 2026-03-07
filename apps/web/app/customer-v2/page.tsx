@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { apiFetch } from "../../lib/api";
+import { IN_PHONE_PATTERN, normalizeIndianPhoneInput } from "../../lib/phone";
 
 export default function CustomerV2Page() {
   const [phone, setPhone] = useState("");
@@ -69,7 +70,22 @@ export default function CustomerV2Page() {
         <form className="card" style={{ flex: 1, minWidth: 320 }} onSubmit={requestOtp}>
           <h3 style={{ marginTop: 0 }}>Request OTP</h3>
           <div className="stack">
-            <input className="input" placeholder="Customer Phone" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+            <label className="field">
+              <span className="field-label">Customer Phone</span>
+              <div className="phone-input">
+                <span className="phone-prefix">+91</span>
+                <input
+                  className="input phone-control"
+                  placeholder="8248034405"
+                  value={phone}
+                  onChange={(e) => setPhone(normalizeIndianPhoneInput(e.target.value))}
+                  inputMode="numeric"
+                  pattern={IN_PHONE_PATTERN}
+                  maxLength={10}
+                  required
+                />
+              </div>
+            </label>
           </div>
           <button className="btn primary" style={{ marginTop: 12 }} type="submit">Request OTP</button>
         </form>
@@ -77,7 +93,10 @@ export default function CustomerV2Page() {
         <form className="card" style={{ flex: 1, minWidth: 320 }} onSubmit={verifyOtp}>
           <h3 style={{ marginTop: 0 }}>Verify OTP</h3>
           <div className="stack">
-            <input className="input" placeholder="OTP" value={otp} onChange={(e) => setOtp(e.target.value)} required />
+            <label className="field">
+              <span className="field-label">OTP</span>
+              <input className="input" placeholder="123456" value={otp} onChange={(e) => setOtp(e.target.value)} required />
+            </label>
           </div>
           <button className="btn primary" style={{ marginTop: 12 }} type="submit">Verify OTP</button>
         </form>

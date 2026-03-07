@@ -11,6 +11,7 @@
     "test": "vitest run",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
+    "prisma:deploy": "prisma migrate deploy",
     "prisma:seed": "tsx prisma/seed.ts",
     "jobs:daily-reminders": "tsx src/jobs/daily-reminders.ts"
   },

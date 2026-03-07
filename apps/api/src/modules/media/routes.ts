@@ -20,7 +20,7 @@ function sanitizeFileName(fileName: string) {
   return fileName.replace(/[^a-zA-Z0-9._-]/g, "-");
 }
 
-function buildMockSignedUpload(key: string, contentType: string) {
+function buildMockSignedUpload(key: string, contentType: string, apiBaseUrl: string) {
   const expiresAt = Date.now() + 15 * 60 * 1000;
   const token = crypto
     .createHmac("sha256", env.JWT_SECRET)
@@ -30,7 +30,7 @@ function buildMockSignedUpload(key: string, contentType: string) {
   return {
     storageProvider: "MOCK",
     method: "PUT",
-    uploadUrl: `${env.APP_BASE_URL}/api/media/mock-upload/${encodeURIComponent(key)}?expires=${expiresAt}&contentType=${encodeURIComponent(contentType)}&token=${token}`,
+    uploadUrl: `${apiBaseUrl}/api/media/mock-upload/${encodeURIComponent(key)}?expires=${expiresAt}&contentType=${encodeURIComponent(contentType)}&token=${token}`,
     fileUrl: `${env.APP_BASE_URL}/uploads/${key}`,
     expiresAt,
     headers: {
@@ -103,7 +103,8 @@ mediaRouter.post(
 
     const key = `${pathPrefix}/${Date.now()}-${sanitizeFileName(body.fileName)}`;
     const s3Upload = await buildS3PresignedUpload(key, body.contentType);
-    const uploadIntent = s3Upload ?? buildMockSignedUpload(key, body.contentType);
+    const apiBaseUrl = `${req.protocol}://${req.get("host")}`;
+    const uploadIntent = s3Upload ?? buildMockSignedUpload(key, body.contentType, apiBaseUrl);
 
     res.json({
       ...uploadIntent,

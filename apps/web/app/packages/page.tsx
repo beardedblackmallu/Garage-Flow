@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { apiFetch } from "../../lib/api";
+import { IN_PHONE_PATTERN, normalizeIndianPhoneInput } from "../../lib/phone";
 
 type ServicePackage = {
   id: string;
@@ -104,15 +105,33 @@ export default function PackagesPage() {
         <form className="card" style={{ flex: 1, minWidth: 320 }} onSubmit={createPackage}>
           <h3 style={{ marginTop: 0 }}>Create Package</h3>
           <div className="stack">
-            <input className="input" value={pkgForm.name} onChange={(e) => setPkgForm((p) => ({ ...p, name: e.target.value }))} />
-            <input className="input" value={pkgForm.includedServicesCsv} onChange={(e) => setPkgForm((p) => ({ ...p, includedServicesCsv: e.target.value }))} />
+            <label className="field">
+              <span className="field-label">Package Name</span>
+              <input className="input" value={pkgForm.name} onChange={(e) => setPkgForm((p) => ({ ...p, name: e.target.value }))} />
+            </label>
+            <label className="field">
+              <span className="field-label">Included Services (Comma Separated)</span>
+              <input className="input" value={pkgForm.includedServicesCsv} onChange={(e) => setPkgForm((p) => ({ ...p, includedServicesCsv: e.target.value }))} />
+            </label>
             <div className="row">
-              <input className="input" type="number" value={pkgForm.validityMonths} onChange={(e) => setPkgForm((p) => ({ ...p, validityMonths: Number(e.target.value) }))} />
-              <input className="input" type="number" value={pkgForm.validityKm} onChange={(e) => setPkgForm((p) => ({ ...p, validityKm: Number(e.target.value) }))} />
+              <label className="field" style={{ flex: 1 }}>
+                <span className="field-label">Validity (Months)</span>
+                <input className="input" type="number" value={pkgForm.validityMonths} onChange={(e) => setPkgForm((p) => ({ ...p, validityMonths: Number(e.target.value) }))} />
+              </label>
+              <label className="field" style={{ flex: 1 }}>
+                <span className="field-label">Validity (KM)</span>
+                <input className="input" type="number" value={pkgForm.validityKm} onChange={(e) => setPkgForm((p) => ({ ...p, validityKm: Number(e.target.value) }))} />
+              </label>
             </div>
             <div className="row">
-              <input className="input" type="number" value={pkgForm.price} onChange={(e) => setPkgForm((p) => ({ ...p, price: Number(e.target.value) }))} />
-              <input className="input" type="number" value={pkgForm.maxVisits} onChange={(e) => setPkgForm((p) => ({ ...p, maxVisits: Number(e.target.value) }))} />
+              <label className="field" style={{ flex: 1 }}>
+                <span className="field-label">Price (INR)</span>
+                <input className="input" type="number" value={pkgForm.price} onChange={(e) => setPkgForm((p) => ({ ...p, price: Number(e.target.value) }))} />
+              </label>
+              <label className="field" style={{ flex: 1 }}>
+                <span className="field-label">Max Visits</span>
+                <input className="input" type="number" value={pkgForm.maxVisits} onChange={(e) => setPkgForm((p) => ({ ...p, maxVisits: Number(e.target.value) }))} />
+              </label>
             </div>
           </div>
           <button className="btn primary" style={{ marginTop: 12 }} type="submit">Create Package</button>
@@ -121,13 +140,34 @@ export default function PackagesPage() {
         <form className="card" style={{ flex: 1, minWidth: 320 }} onSubmit={purchasePackage}>
           <h3 style={{ marginTop: 0 }}>Purchase Package</h3>
           <div className="stack">
-            <input className="input" placeholder="Customer Phone" value={purchaseForm.customerPhone} onChange={(e) => setPurchaseForm((p) => ({ ...p, customerPhone: e.target.value }))} required />
-            <select className="select" value={purchaseForm.packageId} onChange={(e) => setPurchaseForm((p) => ({ ...p, packageId: e.target.value }))}>
-              {packages.map((pkg) => (
-                <option key={pkg.id} value={pkg.id}>{pkg.name}</option>
-              ))}
-            </select>
-            <input className="input" placeholder="Vehicle ID (optional)" value={purchaseForm.vehicleId} onChange={(e) => setPurchaseForm((p) => ({ ...p, vehicleId: e.target.value }))} />
+            <label className="field">
+              <span className="field-label">Customer Phone</span>
+              <div className="phone-input">
+                <span className="phone-prefix">+91</span>
+                <input
+                  className="input phone-control"
+                  placeholder="8248034405"
+                  value={purchaseForm.customerPhone}
+                  onChange={(e) => setPurchaseForm((p) => ({ ...p, customerPhone: normalizeIndianPhoneInput(e.target.value) }))}
+                  inputMode="numeric"
+                  pattern={IN_PHONE_PATTERN}
+                  maxLength={10}
+                  required
+                />
+              </div>
+            </label>
+            <label className="field">
+              <span className="field-label">Package</span>
+              <select className="select" value={purchaseForm.packageId} onChange={(e) => setPurchaseForm((p) => ({ ...p, packageId: e.target.value }))}>
+                {packages.map((pkg) => (
+                  <option key={pkg.id} value={pkg.id}>{pkg.name}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span className="field-label">Vehicle ID (Optional)</span>
+              <input className="input" placeholder="vehicle_uuid" value={purchaseForm.vehicleId} onChange={(e) => setPurchaseForm((p) => ({ ...p, vehicleId: e.target.value }))} />
+            </label>
           </div>
           <button className="btn primary" style={{ marginTop: 12 }} type="submit">Purchase</button>
         </form>

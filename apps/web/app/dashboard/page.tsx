@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { KpiCard } from "../../components/KpiCard";
 import { apiFetch } from "../../lib/api";
+import { IN_PHONE_PATTERN, normalizeIndianPhoneInput } from "../../lib/phone";
 
 type Summary = {
   todayJobs: number;
@@ -99,8 +100,14 @@ type QCFormMap = Record<string, { issueResolved: boolean; testDriveCompleted: bo
 export default function DashboardPage() {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
+  const [pageError, setPageError] = useState<string | null>(null);
+  const [pageSuccess, setPageSuccess] = useState<string | null>(null);
+  const [checkinError, setCheckinError] = useState<string | null>(null);
+  const [checkinSuccess, setCheckinSuccess] = useState<string | null>(null);
+  const [estimateError, setEstimateError] = useState<string | null>(null);
+  const [estimateSuccess, setEstimateSuccess] = useState<string | null>(null);
+  const [invoiceError, setInvoiceError] = useState<string | null>(null);
+  const [invoiceSuccess, setInvoiceSuccess] = useState<string | null>(null);
   const [checkin, setCheckin] = useState(initialCheckin);
   const [checkinFiles, setCheckinFiles] = useState<File[]>([]);
   const [isUploadingPhotos, setIsUploadingPhotos] = useState(false);
@@ -116,13 +123,49 @@ export default function DashboardPage() {
     [jobs]
   );
 
+  const canCreateCheckin = role === "OWNER" || role === "ADVISOR";
+
   const isSetupLockedError = Boolean(
-    error && error.toLowerCase().includes("complete setup wizard")
+    pageError && pageError.toLowerCase().includes("complete setup wizard")
   );
+
+  const checkinPreviews = useMemo(
+    () => checkinFiles.map((file) => ({
+      name: file.name,
+      size: file.size,
+      url: URL.createObjectURL(file),
+    })),
+    [checkinFiles]
+  );
+
+  useEffect(() => {
+    return () => {
+      checkinPreviews.forEach((preview) => URL.revokeObjectURL(preview.url));
+    };
+  }, [checkinPreviews]);
+
+  function formatFileSize(bytes: number) {
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+    return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+  }
+
+  function appendCheckinFiles(incoming: FileList | null) {
+    if (!incoming) return;
+    const nextFiles = Array.from(incoming);
+    setCheckinFiles((prev) => {
+      const map = new Map<string, File>();
+      [...prev, ...nextFiles].forEach((file) => {
+        const key = file.name + ":" + file.size + ":" + file.lastModified;
+        map.set(key, file);
+      });
+      return Array.from(map.values());
+    });
+  }
 
   async function loadData() {
     try {
-      setError(null);
+      setPageError(null);
       setIsLoading(true);
       const [summaryData, jobsData] = await Promise.all([
         apiFetch<Summary>("/dashboard/summary"),
@@ -148,7 +191,7 @@ export default function DashboardPage() {
         setInvoiceForm((prev) => ({ ...prev, jobId: prev.jobId || defaultJobId }));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load");
+      setPageError(err instanceof Error ? err.message : "Failed to load");
     } finally {
       setIsLoading(false);
     }
@@ -194,14 +237,22 @@ export default function DashboardPage() {
         }),
       });
 
-      const uploadResponse = await fetch(intent.uploadUrl, {
-        method: intent.method,
-        headers: intent.headers,
-        body: file,
-      });
+      let uploadResponse: Response;
+      try {
+        uploadResponse = await fetch(intent.uploadUrl, {
+          method: intent.method,
+          headers: intent.headers,
+          body: file,
+        });
+      } catch {
+        throw new Error("Photo upload failed for " + file.name + ". Upload URL not reachable.");
+      }
 
       if (!uploadResponse.ok) {
-        throw new Error("Photo upload failed");
+        const detail = await uploadResponse.text();
+        throw new Error(
+          "Photo upload failed for " + file.name + " (" + uploadResponse.status + ")" + (detail ? ": " + detail.slice(0, 140) : "")
+        );
       }
 
       uploadedUrls.push(intent.fileUrl);
@@ -212,11 +263,16 @@ export default function DashboardPage() {
 
   async function submitCheckin(e: FormEvent) {
     e.preventDefault();
-    setError(null);
-    setSuccess(null);
+    setCheckinError(null);
+    setCheckinSuccess(null);
+
+    if (!canCreateCheckin) {
+      setCheckinError("Forbidden: only Owner or Service Advisor can create job cards.");
+      return;
+    }
 
     if (checkinFiles.length < 2) {
-      setError("Please upload at least 2 check-in photos.");
+      setCheckinError("Please upload at least 2 check-in photos.");
       return;
     }
 
@@ -233,10 +289,15 @@ export default function DashboardPage() {
       });
       setCheckin(initialCheckin);
       setCheckinFiles([]);
-      setSuccess("Job card created successfully.");
+      setCheckinSuccess("Job card created successfully.");
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Check-in failed");
+      const message = err instanceof Error ? err.message : "Check-in failed";
+      if (message.trim().toLowerCase() === "forbidden") {
+        setCheckinError("Forbidden: only Owner or Service Advisor can create job cards.");
+      } else {
+        setCheckinError(message);
+      }
     } finally {
       setIsUploadingPhotos(false);
     }
@@ -244,8 +305,8 @@ export default function DashboardPage() {
 
   async function submitEstimate(e: FormEvent) {
     e.preventDefault();
-    setError(null);
-    setSuccess(null);
+    setEstimateError(null);
+    setEstimateSuccess(null);
 
     try {
       await apiFetch(`/estimates/${estimateForm.jobId}`, {
@@ -263,17 +324,17 @@ export default function DashboardPage() {
         }),
       });
 
-      setSuccess("Estimate created and sent for customer approval.");
+      setEstimateSuccess("Estimate created and sent for customer approval.");
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Estimate creation failed");
+      setEstimateError(err instanceof Error ? err.message : "Estimate creation failed");
     }
   }
 
   async function submitInvoice(e: FormEvent) {
     e.preventDefault();
-    setError(null);
-    setSuccess(null);
+    setInvoiceError(null);
+    setInvoiceSuccess(null);
 
     try {
       await apiFetch(`/invoices/${invoiceForm.jobId}`, {
@@ -286,10 +347,10 @@ export default function DashboardPage() {
         }),
       });
 
-      setSuccess("Invoice created. Job moved to READY_FOR_PICKUP.");
+      setInvoiceSuccess("Invoice created. Job moved to READY_FOR_PICKUP.");
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Invoice creation failed");
+      setInvoiceError(err instanceof Error ? err.message : "Invoice creation failed");
     }
   }
 
@@ -301,22 +362,22 @@ export default function DashboardPage() {
       });
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Status update failed");
+      setPageError(err instanceof Error ? err.message : "Status update failed");
     }
   }
 
   async function timerAction(jobId: string, action: "START" | "PAUSE" | "COMPLETE") {
     try {
-      setError(null);
-      setSuccess(null);
+      setPageError(null);
+      setPageSuccess(null);
       await apiFetch(`/job-cards/${jobId}/timer`, {
         method: "POST",
         body: JSON.stringify({ action }),
       });
-      setSuccess(`Timer ${action.toLowerCase()} action recorded.`);
+      setPageSuccess(`Timer ${action.toLowerCase()} action recorded.`);
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Timer action failed");
+      setPageError(err instanceof Error ? err.message : "Timer action failed");
     }
   }
 
@@ -325,16 +386,16 @@ export default function DashboardPage() {
     if (!form) return;
 
     try {
-      setError(null);
-      setSuccess(null);
+      setPageError(null);
+      setPageSuccess(null);
       await apiFetch(`/job-cards/${jobId}/qc-checklist`, {
         method: "POST",
         body: JSON.stringify(form),
       });
-      setSuccess("QC checklist saved.");
+      setPageSuccess("QC checklist saved.");
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "QC checklist update failed");
+      setPageError(err instanceof Error ? err.message : "QC checklist update failed");
     }
   }
 
@@ -381,16 +442,16 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {error ? (
+      {pageError ? (
         isSetupLockedError ? (
           <Link href="/setup" className="notice error" style={{ display: "block", textDecoration: "none" }}>
-            {error} Click here to complete setup.
+            {pageError} Click here to complete setup.
           </Link>
         ) : (
-          <p className="notice error">{error}</p>
+          <p className="notice error">{pageError}</p>
         )
       ) : null}
-      {success ? <p className="notice success">{success}</p> : null}
+      {pageSuccess ? <p className="notice success">{pageSuccess}</p> : null}
       {isLoading ? <div className="state-card loading" style={{ marginTop: 12 }}>Loading dashboard data...</div> : null}
 
       <div className="grid columns-3">
@@ -406,23 +467,81 @@ export default function DashboardPage() {
         <form className="card" style={{ flex: 1, minWidth: 320 }} onSubmit={submitCheckin}>
           <h3 style={{ marginTop: 0 }}>Vehicle Check-In</h3>
           <div className="grid">
-            <input className="input" placeholder="Customer Name" value={checkin.customerName} onChange={(e) => setCheckin((p) => ({ ...p, customerName: e.target.value }))} required />
-            <input className="input" placeholder="Phone" value={checkin.customerPhone} onChange={(e) => setCheckin((p) => ({ ...p, customerPhone: e.target.value }))} required />
-            <input className="input" placeholder="Vehicle Number" value={checkin.vehicleNumber} onChange={(e) => setCheckin((p) => ({ ...p, vehicleNumber: e.target.value }))} required />
-            <input className="input" placeholder="Make" value={checkin.make} onChange={(e) => setCheckin((p) => ({ ...p, make: e.target.value }))} required />
-            <input className="input" placeholder="Model" value={checkin.model} onChange={(e) => setCheckin((p) => ({ ...p, model: e.target.value }))} required />
-            <textarea className="textarea" placeholder="Issues Reported" value={checkin.issuesReported} onChange={(e) => setCheckin((p) => ({ ...p, issuesReported: e.target.value }))} required />
-            <input
-              className="input"
-              type="file"
-              multiple
-              accept="image/*"
-              onChange={(e) => setCheckinFiles(Array.from(e.target.files ?? []))}
-              required
-            />
+            <label className="field">
+              <span className="field-label">Customer Name</span>
+              <input className="input" placeholder="Ravi Kumar" value={checkin.customerName} onChange={(e) => setCheckin((p) => ({ ...p, customerName: e.target.value }))} required />
+            </label>
+            <label className="field">
+              <span className="field-label">Phone</span>
+              <div className="phone-input">
+                <span className="phone-prefix">+91</span>
+                <input
+                  className="input phone-control"
+                  placeholder="8248034405"
+                  value={checkin.customerPhone}
+                  onChange={(e) => setCheckin((p) => ({ ...p, customerPhone: normalizeIndianPhoneInput(e.target.value) }))}
+                  inputMode="numeric"
+                  pattern={IN_PHONE_PATTERN}
+                  maxLength={10}
+                  required
+                />
+              </div>
+            </label>
+            <label className="field">
+              <span className="field-label">Vehicle Number</span>
+              <input className="input" placeholder="TN01AB1234" value={checkin.vehicleNumber} onChange={(e) => setCheckin((p) => ({ ...p, vehicleNumber: e.target.value }))} required />
+            </label>
+            <label className="field">
+              <span className="field-label">Make</span>
+              <input className="input" placeholder="Honda" value={checkin.make} onChange={(e) => setCheckin((p) => ({ ...p, make: e.target.value }))} required />
+            </label>
+            <label className="field">
+              <span className="field-label">Model</span>
+              <input className="input" placeholder="City" value={checkin.model} onChange={(e) => setCheckin((p) => ({ ...p, model: e.target.value }))} required />
+            </label>
+            <label className="field">
+              <span className="field-label">Issues Reported</span>
+              <textarea className="textarea" placeholder="Customer complaints" value={checkin.issuesReported} onChange={(e) => setCheckin((p) => ({ ...p, issuesReported: e.target.value }))} required />
+            </label>
+            <label className="field">
+              <span className="field-label">Check-In Photos</span>
+              <input
+                className="input"
+                type="file"
+                multiple
+                accept="image/*"
+                onChange={(e) => appendCheckinFiles(e.target.files)}
+                required
+              />
+            </label>
             <p className="muted" style={{ margin: 0 }}>Minimum 2 check-in photos required.</p>
+            {checkinFiles.length > 0 ? (
+              <div className="stack" style={{ marginTop: 8 }}>
+                <p className="muted" style={{ margin: 0 }}>{checkinFiles.length} file(s) selected</p>
+                <div className="grid columns-3">
+                  {checkinPreviews.map((preview) => {
+                    const unsupportedPreview = /\.(heic|heif)$/i.test(preview.name);
+                    return (
+                      <div key={preview.url} className="card" style={{ padding: 10 }}>
+                        {unsupportedPreview ? (
+                          <div className="state-card" style={{ height: 100, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12 }}>
+                            Preview unavailable for HEIC/HEIF
+                          </div>
+                        ) : (
+                          <img src={preview.url} alt={preview.name} style={{ width: "100%", height: 100, objectFit: "cover", borderRadius: 10 }} />
+                        )}
+                        <p className="muted" style={{ margin: "8px 0 0", fontSize: 12 }}>{preview.name}</p>
+                        <p className="muted" style={{ margin: "4px 0 0", fontSize: 12 }}>{formatFileSize(preview.size)}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+            {checkinError ? <p className="notice error" style={{ marginTop: 8 }}>{checkinError}</p> : null}
+            {checkinSuccess ? <p className="notice success" style={{ marginTop: 8 }}>{checkinSuccess}</p> : null}
           </div>
-          <button type="submit" className="btn primary" style={{ marginTop: 10 }} disabled={isUploadingPhotos}>
+          <button type="submit" className="btn primary" style={{ marginTop: 10 }} disabled={isUploadingPhotos || !canCreateCheckin}>
             {isUploadingPhotos ? "Uploading Photos..." : "Create Job Card"}
           </button>
         </form>
@@ -433,50 +552,90 @@ export default function DashboardPage() {
               <form className="card" onSubmit={submitEstimate}>
                 <h3 style={{ marginTop: 0 }}>Create Estimate</h3>
                 <div className="grid">
-                  <select className="select" value={estimateForm.jobId} onChange={(e) => setEstimateForm((p) => ({ ...p, jobId: e.target.value }))} required disabled={jobOptions.length === 0}>
-                    {jobOptions.map((job) => (
-                      <option key={job.id} value={job.id}>
-                        {job.label}
-                      </option>
-                    ))}
-                  </select>
-                  <textarea className="textarea" placeholder="Diagnosis Notes" value={estimateForm.diagnosisNotes} onChange={(e) => setEstimateForm((p) => ({ ...p, diagnosisNotes: e.target.value }))} required />
-                  <input className="input" placeholder="Parts Required (comma separated)" value={estimateForm.partsRequiredCsv} onChange={(e) => setEstimateForm((p) => ({ ...p, partsRequiredCsv: e.target.value }))} required />
+                  <label className="field">
+                    <span className="field-label">Job Card</span>
+                    <select className="select" value={estimateForm.jobId} onChange={(e) => setEstimateForm((p) => ({ ...p, jobId: e.target.value }))} required disabled={jobOptions.length === 0}>
+                      {jobOptions.map((job) => (
+                        <option key={job.id} value={job.id}>
+                          {job.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span className="field-label">Diagnosis Notes</span>
+                    <textarea className="textarea" placeholder="Observed issues and findings" value={estimateForm.diagnosisNotes} onChange={(e) => setEstimateForm((p) => ({ ...p, diagnosisNotes: e.target.value }))} required />
+                  </label>
+                  <label className="field">
+                    <span className="field-label">Parts Required</span>
+                    <input className="input" placeholder="Brake pads, oil filter" value={estimateForm.partsRequiredCsv} onChange={(e) => setEstimateForm((p) => ({ ...p, partsRequiredCsv: e.target.value }))} required />
+                  </label>
                   <div className="row">
-                    <input className="input" type="number" min={0} step="0.5" placeholder="Labour Hours" value={estimateForm.labourHours} onChange={(e) => setEstimateForm((p) => ({ ...p, labourHours: Number(e.target.value) }))} required />
-                    <input className="input" type="number" min={0} placeholder="Parts Total" value={estimateForm.partsTotal} onChange={(e) => setEstimateForm((p) => ({ ...p, partsTotal: Number(e.target.value) }))} required />
-                    <input className="input" type="number" min={0} placeholder="Labour Total" value={estimateForm.labourTotal} onChange={(e) => setEstimateForm((p) => ({ ...p, labourTotal: Number(e.target.value) }))} required />
-                    <input className="input" type="number" min={0} placeholder="Tax" value={estimateForm.tax} onChange={(e) => setEstimateForm((p) => ({ ...p, tax: Number(e.target.value) }))} required />
+                    <label className="field" style={{ flex: 1 }}>
+                      <span className="field-label">Labour Hours</span>
+                      <input className="input" type="number" min={0} step="0.5" value={estimateForm.labourHours} onChange={(e) => setEstimateForm((p) => ({ ...p, labourHours: Number(e.target.value) }))} required />
+                    </label>
+                    <label className="field" style={{ flex: 1 }}>
+                      <span className="field-label">Parts Total</span>
+                      <input className="input" type="number" min={0} value={estimateForm.partsTotal} onChange={(e) => setEstimateForm((p) => ({ ...p, partsTotal: Number(e.target.value) }))} required />
+                    </label>
+                    <label className="field" style={{ flex: 1 }}>
+                      <span className="field-label">Labour Total</span>
+                      <input className="input" type="number" min={0} value={estimateForm.labourTotal} onChange={(e) => setEstimateForm((p) => ({ ...p, labourTotal: Number(e.target.value) }))} required />
+                    </label>
+                    <label className="field" style={{ flex: 1 }}>
+                      <span className="field-label">Tax</span>
+                      <input className="input" type="number" min={0} value={estimateForm.tax} onChange={(e) => setEstimateForm((p) => ({ ...p, tax: Number(e.target.value) }))} required />
+                    </label>
                   </div>
                 </div>
                 <button type="submit" className="btn primary" style={{ marginTop: 10 }} disabled={jobOptions.length === 0}>
                   Send Estimate
                 </button>
+                {estimateError ? <p className="notice error" style={{ marginTop: 8 }}>{estimateError}</p> : null}
+                {estimateSuccess ? <p className="notice success" style={{ marginTop: 8 }}>{estimateSuccess}</p> : null}
                 {jobOptions.length === 0 ? <div className="state-card" style={{ marginTop: 10 }}>Create a job card before creating an estimate.</div> : null}
               </form>
 
               <form className="card" onSubmit={submitInvoice}>
                 <h3 style={{ marginTop: 0 }}>Create Invoice</h3>
                 <div className="grid">
-                  <select className="select" value={invoiceForm.jobId} onChange={(e) => setInvoiceForm((p) => ({ ...p, jobId: e.target.value }))} required disabled={jobOptions.length === 0}>
-                    {jobOptions.map((job) => (
-                      <option key={job.id} value={job.id}>
-                        {job.label}
-                      </option>
-                    ))}
-                  </select>
-                  <input className="input" placeholder="Payment Mode (Cash, UPI, Card)" value={invoiceForm.paymentMode} onChange={(e) => setInvoiceForm((p) => ({ ...p, paymentMode: e.target.value }))} required />
-                  <select className="select" value={invoiceForm.paymentStatus} onChange={(e) => setInvoiceForm((p) => ({ ...p, paymentStatus: e.target.value }))} required>
-                    <option value="UNPAID">UNPAID</option>
-                    <option value="PARTIALLY_PAID">PARTIALLY_PAID</option>
-                    <option value="PAID">PAID</option>
-                  </select>
-                  <textarea className="textarea" placeholder="Warranty Notes" value={invoiceForm.warrantyNotes} onChange={(e) => setInvoiceForm((p) => ({ ...p, warrantyNotes: e.target.value }))} />
-                  <input className="input" placeholder="Invoice PDF URL (optional)" value={invoiceForm.invoiceUrl} onChange={(e) => setInvoiceForm((p) => ({ ...p, invoiceUrl: e.target.value }))} />
+                  <label className="field">
+                    <span className="field-label">Job Card</span>
+                    <select className="select" value={invoiceForm.jobId} onChange={(e) => setInvoiceForm((p) => ({ ...p, jobId: e.target.value }))} required disabled={jobOptions.length === 0}>
+                      {jobOptions.map((job) => (
+                        <option key={job.id} value={job.id}>
+                          {job.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span className="field-label">Payment Mode</span>
+                    <input className="input" placeholder="Cash, UPI, Card" value={invoiceForm.paymentMode} onChange={(e) => setInvoiceForm((p) => ({ ...p, paymentMode: e.target.value }))} required />
+                  </label>
+                  <label className="field">
+                    <span className="field-label">Payment Status</span>
+                    <select className="select" value={invoiceForm.paymentStatus} onChange={(e) => setInvoiceForm((p) => ({ ...p, paymentStatus: e.target.value }))} required>
+                      <option value="UNPAID">UNPAID</option>
+                      <option value="PARTIALLY_PAID">PARTIALLY_PAID</option>
+                      <option value="PAID">PAID</option>
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span className="field-label">Warranty Notes</span>
+                    <textarea className="textarea" placeholder="Warranty terms and notes" value={invoiceForm.warrantyNotes} onChange={(e) => setInvoiceForm((p) => ({ ...p, warrantyNotes: e.target.value }))} />
+                  </label>
+                  <label className="field">
+                    <span className="field-label">Invoice PDF URL (Optional)</span>
+                    <input className="input" placeholder="https://..." value={invoiceForm.invoiceUrl} onChange={(e) => setInvoiceForm((p) => ({ ...p, invoiceUrl: e.target.value }))} />
+                  </label>
                 </div>
                 <button type="submit" className="btn primary" style={{ marginTop: 10 }} disabled={jobOptions.length === 0}>
                   Create Invoice
                 </button>
+                {invoiceError ? <p className="notice error" style={{ marginTop: 8 }}>{invoiceError}</p> : null}
+                {invoiceSuccess ? <p className="notice success" style={{ marginTop: 8 }}>{invoiceSuccess}</p> : null}
                 {jobOptions.length === 0 ? <div className="state-card" style={{ marginTop: 10 }}>Create a job card before creating an invoice.</div> : null}
               </form>
             </>
@@ -554,17 +713,20 @@ export default function DashboardPage() {
                           />{" "}
                           Vehicle Cleaned
                         </label>
-                        <textarea
-                          className="textarea"
-                          placeholder="QC notes"
-                          value={qcForms[job.id]?.notes ?? ""}
-                          onChange={(e) =>
-                            setQcForms((prev) => ({
-                              ...prev,
-                              [job.id]: { ...prev[job.id], notes: e.target.value },
-                            }))
-                          }
-                        />
+                        <label className="field">
+                          <span className="field-label">QC Notes</span>
+                          <textarea
+                            className="textarea"
+                            placeholder="Observations from quality check"
+                            value={qcForms[job.id]?.notes ?? ""}
+                            onChange={(e) =>
+                              setQcForms((prev) => ({
+                                ...prev,
+                                [job.id]: { ...prev[job.id], notes: e.target.value },
+                              }))
+                            }
+                          />
+                        </label>
                         <button className="btn primary" onClick={() => submitQcChecklist(job.id)}>
                           Save QC Checklist
                         </button>

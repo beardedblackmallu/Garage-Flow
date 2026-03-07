@@ -175,10 +175,22 @@ export default function AppointmentsPage() {
         <form className="card" style={{ flex: 1, minWidth: 320 }} onSubmit={saveSettings}>
           <h3 style={{ marginTop: 0 }}>Capacity Settings</h3>
           <div className="stack">
-            <input className="input" placeholder="Working Start (HH:MM)" value={settings?.workingHoursStart ?? ""} onChange={(e) => setSettings((prev) => (prev ? { ...prev, workingHoursStart: e.target.value } : prev))} />
-            <input className="input" placeholder="Working End (HH:MM)" value={settings?.workingHoursEnd ?? ""} onChange={(e) => setSettings((prev) => (prev ? { ...prev, workingHoursEnd: e.target.value } : prev))} />
-            <input className="input" type="number" min={1} placeholder="Max Cars Per Hour" value={settings?.maxCarsPerHour ?? 1} onChange={(e) => setSettings((prev) => (prev ? { ...prev, maxCarsPerHour: Number(e.target.value) } : prev))} />
-            <input className="input" type="number" min={1} placeholder="Max Cars Per Day" value={settings?.maxCarsPerDay ?? 1} onChange={(e) => setSettings((prev) => (prev ? { ...prev, maxCarsPerDay: Number(e.target.value) } : prev))} />
+            <label className="field">
+              <span className="field-label">Working Start (HH:MM)</span>
+              <input className="input" placeholder="09:00" value={settings?.workingHoursStart ?? ""} onChange={(e) => setSettings((prev) => (prev ? { ...prev, workingHoursStart: e.target.value } : prev))} />
+            </label>
+            <label className="field">
+              <span className="field-label">Working End (HH:MM)</span>
+              <input className="input" placeholder="19:00" value={settings?.workingHoursEnd ?? ""} onChange={(e) => setSettings((prev) => (prev ? { ...prev, workingHoursEnd: e.target.value } : prev))} />
+            </label>
+            <label className="field">
+              <span className="field-label">Max Cars Per Hour</span>
+              <input className="input" type="number" min={1} value={settings?.maxCarsPerHour ?? 1} onChange={(e) => setSettings((prev) => (prev ? { ...prev, maxCarsPerHour: Number(e.target.value) } : prev))} />
+            </label>
+            <label className="field">
+              <span className="field-label">Max Cars Per Day</span>
+              <input className="input" type="number" min={1} value={settings?.maxCarsPerDay ?? 1} onChange={(e) => setSettings((prev) => (prev ? { ...prev, maxCarsPerDay: Number(e.target.value) } : prev))} />
+            </label>
             <p className="muted" style={{ margin: 0 }}>Service Bays: {settings?.serviceBays ?? "-"}</p>
           </div>
           <button className="btn primary" style={{ marginTop: 12 }} type="submit">Save Settings</button>
@@ -187,8 +199,14 @@ export default function AppointmentsPage() {
         <form className="card" style={{ flex: 1, minWidth: 320 }} onSubmit={refreshSlots}>
           <h3 style={{ marginTop: 0 }}>Slot Availability</h3>
           <div className="stack">
-            <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-            <input className="input" type="number" min={15} step={15} value={durationMinutes} onChange={(e) => setDurationMinutes(Number(e.target.value))} />
+            <label className="field">
+              <span className="field-label">Date</span>
+              <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            </label>
+            <label className="field">
+              <span className="field-label">Duration (Minutes)</span>
+              <input className="input" type="number" min={15} step={15} value={durationMinutes} onChange={(e) => setDurationMinutes(Number(e.target.value))} />
+            </label>
             <button type="submit" className="btn secondary">Refresh Slots</button>
           </div>
           <p className="muted" style={{ marginTop: 12 }}>
@@ -212,15 +230,30 @@ export default function AppointmentsPage() {
         <form className="card" style={{ flex: 1, minWidth: 320 }} onSubmit={createAppointment}>
           <h3 style={{ marginTop: 0 }}>Book Appointment</h3>
           <div className="stack">
-            <select className="select" value={book.vehicleId} onChange={(e) => setBook((prev) => ({ ...prev, vehicleId: e.target.value }))} required>
-              {vehicles.map((v) => (
-                <option key={v.id} value={v.id}>{v.numberPlate} | {v.customer.name}</option>
-              ))}
-            </select>
-            <input className="input" placeholder="Service Type" value={book.serviceType} onChange={(e) => setBook((prev) => ({ ...prev, serviceType: e.target.value }))} required />
-            <input className="input" type="datetime-local" value={book.startTime} onChange={(e) => setBook((prev) => ({ ...prev, startTime: e.target.value }))} required />
-            <input className="input" type="number" min={15} step={15} value={book.expectedDuration} onChange={(e) => setBook((prev) => ({ ...prev, expectedDuration: Number(e.target.value) }))} required />
-            <textarea className="textarea" placeholder="Notes" value={book.notes} onChange={(e) => setBook((prev) => ({ ...prev, notes: e.target.value }))} />
+            <label className="field">
+              <span className="field-label">Vehicle</span>
+              <select className="select" value={book.vehicleId} onChange={(e) => setBook((prev) => ({ ...prev, vehicleId: e.target.value }))} required>
+                {vehicles.map((v) => (
+                  <option key={v.id} value={v.id}>{v.numberPlate} | {v.customer.name}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span className="field-label">Service Type</span>
+              <input className="input" placeholder="Oil Service" value={book.serviceType} onChange={(e) => setBook((prev) => ({ ...prev, serviceType: e.target.value }))} required />
+            </label>
+            <label className="field">
+              <span className="field-label">Start Time</span>
+              <input className="input" type="datetime-local" value={book.startTime} onChange={(e) => setBook((prev) => ({ ...prev, startTime: e.target.value }))} required />
+            </label>
+            <label className="field">
+              <span className="field-label">Expected Duration (Minutes)</span>
+              <input className="input" type="number" min={15} step={15} value={book.expectedDuration} onChange={(e) => setBook((prev) => ({ ...prev, expectedDuration: Number(e.target.value) }))} required />
+            </label>
+            <label className="field">
+              <span className="field-label">Notes</span>
+              <textarea className="textarea" placeholder="Optional notes" value={book.notes} onChange={(e) => setBook((prev) => ({ ...prev, notes: e.target.value }))} />
+            </label>
           </div>
           <button className="btn primary" style={{ marginTop: 12 }} type="submit" disabled={vehicles.length === 0}>Create Appointment</button>
           {vehicles.length === 0 ? <div className="state-card" style={{ marginTop: 12 }}>No vehicles found. Create job cards first.</div> : null}

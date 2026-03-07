@@ -70,3 +70,41 @@ Close pilot go-live blockers and complete remaining MVP PRD items while preservi
 
 ## Design System Note
 - All new pages/components in this sprint follow the same Lovable-derived palette, typography, cards, spacing, and button/input patterns used in existing implemented flows.
+
+## Post-Sprint UX Hardening Updates (2026-03-07)
+- Improved API/frontend error detail handling so generic `Failed to fetch` is replaced by actionable validation/network messages.
+- Fixed mock media upload host mismatch in Docker/local by generating mock upload URL from API request host.
+- Dashboard check-in photo UX upgraded:
+  - selected image preview cards with file name/size
+  - form-local check-in error/success messages
+  - multi-select file append behavior (new picks no longer replace previous picks)
+- Added clear role-based message for unauthorized check-in attempts (`Owner`/`Advisor` required).
+- Standardized phone inputs for India-focused pilot UX:
+  - `+91` prefix UI
+  - 10-digit numeric restriction on key forms (login, register, setup team user, dashboard check-in, package purchase, customer OTP)
+- Improved session/navigation flow:
+  - clicking `GarageOS` routes logged-in users to dashboard
+  - `/` auto-redirects logged-in users to dashboard
+  - removed redundant header `Dashboard` button
+  - added header `Logout` action
+- Added visible logged-in identity chip in header (`Name • Role`) for all user roles (owner/advisor/mechanic/admin).
+
+### Files touched in this hardening pass
+- apps/api/src/middleware/error-handler.ts
+- apps/api/src/lib/errors.ts
+- apps/api/src/modules/media/routes.ts
+- apps/web/lib/api.ts
+- apps/web/lib/phone.ts
+- apps/web/components/AppHeader.tsx
+- apps/web/app/layout.tsx
+- apps/web/app/page.tsx
+- apps/web/app/dashboard/page.tsx
+- apps/web/app/login/page.tsx
+- apps/web/app/register/page.tsx
+- apps/web/app/setup/page.tsx
+- apps/web/app/packages/page.tsx
+- apps/web/app/customer-v2/page.tsx
+- apps/web/app/maintenance/page.tsx
+- apps/web/app/appointments/page.tsx
+- apps/web/app/track/[token]/page.tsx
+- apps/web/app/globals.css

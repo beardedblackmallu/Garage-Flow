@@ -113,12 +113,27 @@ export default function MaintenancePage() {
         <form className="card" style={{ flex: 1, minWidth: 320 }} onSubmit={createRule}>
           <h3 style={{ marginTop: 0 }}>Create Rule</h3>
           <div className="stack">
-            <input className="input" value={ruleForm.serviceType} onChange={(e) => setRuleForm((p) => ({ ...p, serviceType: e.target.value }))} />
-            <input className="input" type="number" value={ruleForm.kmInterval} onChange={(e) => setRuleForm((p) => ({ ...p, kmInterval: Number(e.target.value) }))} />
-            <input className="input" type="number" value={ruleForm.timeIntervalDays} onChange={(e) => setRuleForm((p) => ({ ...p, timeIntervalDays: Number(e.target.value) }))} />
+            <label className="field">
+              <span className="field-label">Service Type</span>
+              <input className="input" value={ruleForm.serviceType} onChange={(e) => setRuleForm((p) => ({ ...p, serviceType: e.target.value }))} />
+            </label>
+            <label className="field">
+              <span className="field-label">KM Interval</span>
+              <input className="input" type="number" value={ruleForm.kmInterval} onChange={(e) => setRuleForm((p) => ({ ...p, kmInterval: Number(e.target.value) }))} />
+            </label>
+            <label className="field">
+              <span className="field-label">Time Interval (Days)</span>
+              <input className="input" type="number" value={ruleForm.timeIntervalDays} onChange={(e) => setRuleForm((p) => ({ ...p, timeIntervalDays: Number(e.target.value) }))} />
+            </label>
             <div className="row">
-              <input className="input" type="number" value={ruleForm.estimatedCostLow} onChange={(e) => setRuleForm((p) => ({ ...p, estimatedCostLow: Number(e.target.value) }))} />
-              <input className="input" type="number" value={ruleForm.estimatedCostHigh} onChange={(e) => setRuleForm((p) => ({ ...p, estimatedCostHigh: Number(e.target.value) }))} />
+              <label className="field" style={{ flex: 1 }}>
+                <span className="field-label">Estimated Cost Low</span>
+                <input className="input" type="number" value={ruleForm.estimatedCostLow} onChange={(e) => setRuleForm((p) => ({ ...p, estimatedCostLow: Number(e.target.value) }))} />
+              </label>
+              <label className="field" style={{ flex: 1 }}>
+                <span className="field-label">Estimated Cost High</span>
+                <input className="input" type="number" value={ruleForm.estimatedCostHigh} onChange={(e) => setRuleForm((p) => ({ ...p, estimatedCostHigh: Number(e.target.value) }))} />
+              </label>
             </div>
           </div>
           <button className="btn primary" style={{ marginTop: 12 }} type="submit">Create Rule</button>
